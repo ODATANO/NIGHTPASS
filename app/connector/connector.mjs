@@ -259,7 +259,7 @@ async function connectVault(api, contractAddress, log) {
     _lastIndexerUri = walletConfig?.indexerUri ?? _lastIndexerUri;
     const vault = await connectContract({
         connector: api,
-        contract: CONTRACT,
+        contractName: CONTRACT,
         contractClass: Contract,
         manifestUrl: new URL('/contract-manifest', location.origin).href,
         ...(contractAddress ? { contractAddress } : {}),
@@ -281,8 +281,8 @@ async function runCall(api, contractAddress, call, log) {
     const vault = await connectVault(api, contractAddress, log);
     log(`submitting ${call.circuitId} (prove + balance + submit via wallet)…`);
     const tx = await vault.call(call);
-    _lastSubmittedTxId = tx.txHash;
-    log(`submitted ${call.circuitId}: ${tx.txHash}`);
+    _lastSubmittedTxId = tx.txId;
+    log(`submitted ${call.circuitId}: ${tx.txId}`);
     return tx;
 }
 
@@ -298,8 +298,8 @@ async function runBatch(api, contractAddress, prepared, attestationSecret, log, 
     const label = calls.map((c) => c.circuitId).join('+');
     log(`submitting batch [${label}] (ONE prove + balance + submit via wallet)…`);
     const tx = await vault.batch(calls, { witnesses, ...order });
-    _lastSubmittedTxId = tx.txHash;
-    log(`submitted batch [${label}]: ${tx.txHash}`);
+    _lastSubmittedTxId = tx.txId;
+    log(`submitted batch [${label}]: ${tx.txId}`);
     return tx;
 }
 
@@ -327,7 +327,7 @@ export async function deployVault(api, log = console.log) {
         args: [registrarId, recoveryId],
         witnesses: buildAttestationVaultWitnesses({ attestationSecret })
     });
-    _lastSubmittedTxId = tx.txHash;
+    _lastSubmittedTxId = tx.txId;
     L(`deployed attestation-vault at: ${tx.contractAddress}`);
     return { contractAddress: tx.contractAddress, result: tx };
 }

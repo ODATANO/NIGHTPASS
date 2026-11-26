@@ -23,7 +23,7 @@ export interface RecordSelector {
 }
 
 /**
- * The `verifyAttestationState` argument set for a selector, or null when the
+ * The `verifyAttestation` argument set for a selector, or null when the
  * record cannot be named (no attester id and no document id).
  */
 export function recordSelectorArgs(o: RecordSelector): Record<string, string> | null {
@@ -46,10 +46,10 @@ export async function verifyAttestState(o: RecordSelector & { contentRoot?: stri
     const sel = recordSelectorArgs(o);
     if (!sel) return 'unknown';
     try {
-        const res: any = await readState('verifyAttestationState', {
+        const res: any = await readState('verifyAttestation', {
             ...sel,
             ...(o.contentRoot ? { contentRoot: norm(o.contentRoot) } : {}),
-            compiledArtifactRef: CONTRACT_REF
+            contractName: CONTRACT_REF
         });
         return res?.verified === true ? 'confirmed' : 'unknown';
     } catch {
@@ -71,8 +71,8 @@ export async function resolveAnchorAttester(o: {
     const payloadHash = norm(o.payloadHash);
     if (!contractAddress || !HEX64.test(documentId) || !payloadHash) return null;
     try {
-        const res: any = await readState('verifyAttestationState', {
-            contractAddress, documentId, payloadHash, compiledArtifactRef: CONTRACT_REF
+        const res: any = await readState('verifyAttestation', {
+            contractAddress, documentId, payloadHash, contractName: CONTRACT_REF
         });
         const id = norm(res?.attesterId);
         return res?.attested === true && HEX64.test(id) ? id : null;
@@ -105,10 +105,10 @@ export async function attestRootState(o: RecordSelector & {
     if (!sel || !contentRoot) return 'unknown';
     const wantsSchema = !!schemaId;
     try {
-        const res: any = await readState('verifyAttestationState', {
+        const res: any = await readState('verifyAttestation', {
             ...sel, contentRoot,
             ...(wantsSchema ? { schemaId } : {}),
-            compiledArtifactRef: CONTRACT_REF
+            contractName: CONTRACT_REF
         });
         // With a contentRoot supplied, NIGHTGATE folds the root check into
         // `verified` (verified = attested && contentRootOk), so the drift
@@ -141,8 +141,8 @@ export async function verifyGrantState(o: {
     const grantee = norm(o.grantee);
     if (!contractAddress || !payloadHash || !HEX64.test(attesterId) || !HEX64.test(grantee)) return 'unknown';
     try {
-        const res: any = await readState('verifyDisclosureState', {
-            contractAddress, attesterId, payloadHash, grantee, compiledArtifactRef: CONTRACT_REF
+        const res: any = await readState('verifyDisclosure', {
+            contractAddress, attesterId, payloadHash, grantee, contractName: CONTRACT_REF
         });
         // A grant still there after a revoke, or not there yet after a grant,
         // is `unknown` (keep waiting), never `failed`.
@@ -188,14 +188,14 @@ export async function verifyCrossRootState(o: {
     const attesterIdB = norm(o.attesterIdB) || attesterId;
     if (!contractAddress || !payloadHash || !payloadHashB || !HEX64.test(attesterId)) return 'unknown';
     try {
-        const res: any = await readState('verifyPredicateState', {
+        const res: any = await readState('verifyPredicate', {
             contractAddress, attesterId, payloadHash, payloadHashB,
             ...(attesterIdB !== attesterId ? { attesterIdB } : {}),
             predicate: o.kind,
             ...(o.kind === 'documentDiff'
                 ? { k: Number(o.bound ?? 0) }
                 : { allowedMask: Number(o.bound ?? 0) }),
-            compiledArtifactRef: CONTRACT_REF
+            contractName: CONTRACT_REF
         });
         return res?.verified === true ? 'confirmed' : 'unknown';
     } catch {
@@ -205,7 +205,7 @@ export async function verifyCrossRootState(o: {
 
 /**
  * Confirm a field-bound claim's effect crawler-free (NIGHTGATE
- * `verifyPredicateState`): the vault holds an unexpired claim for the key.
+ * `verifyPredicate`): the vault holds an unexpired claim for the key.
  * Numeric kinds: (record, fieldKey, predicate, threshold); `threshold`
  * must be the SAME scaled integer the circuit hashed into the claim key; the
  * cockpit builds the proof and this call from one `raw x1000` value, so it is
@@ -230,14 +230,14 @@ export async function verifyPredicateState(o: {
     const membership = o.predicate === 'setMembership';
     if (membership && !norm(o.setRoot)) return 'unknown';
     try {
-        const res: any = await readState('verifyPredicateState', {
+        const res: any = await readState('verifyPredicate', {
             contractAddress,
             attesterId,
             payloadHash,
             ...(o.fieldKey ? { fieldKey: norm(o.fieldKey) } : {}),
             predicate: o.predicate,
-            ...(membership ? { setRoot: norm(o.setRoot) } : { threshold: Number(o.threshold ?? 0) }),
-            compiledArtifactRef: CONTRACT_REF
+            ...(membership ? { setRoot: norm(o.setRoot) } : { threshold: String(o.threshold ?? 0) }),
+            contractName: CONTRACT_REF
         });
         return res?.verified === true ? 'confirmed' : 'unknown';
     } catch {

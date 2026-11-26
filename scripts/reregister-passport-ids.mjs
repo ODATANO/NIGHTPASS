@@ -60,7 +60,7 @@ try {
             const call = prepareRegisterDocument({ mode: 0, documentId: w.documentId, ownerId: w.ownerId, attestationSecret: builder.attestationSecret });
             const built = await builder.buildSponsorable({ contractAddress, call, bind: false });
             const job = await ng.sponsorUnbound({ unboundTxB64: built.unboundTxB64, idempotencyKey: randomUUID() });
-            const txId = String(job?.txHash ?? '');
+            const txId = String(job?.txId ?? '');
             // The next build reads the state this transaction wrote, so wait until the API has indexed it.
             const landed = txId ? await waitLanded(txId, { api: ng, timeoutMs: 240_000, pollMs: 5_000 }) : null;
             if (!landed || landed.applied === false) throw new Error(`transaction ${txId || '(none)'} did not land`);

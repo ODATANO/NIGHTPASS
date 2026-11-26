@@ -62,7 +62,7 @@ describe('resolveAnchorAttester', () => {
         let seen: any = null;
         stubNightgate(async (_e, data) => { seen = data; return { attested: true, attesterId: ATT.toUpperCase() }; });
         assert.equal(await resolveAnchorAttester({ contractAddress: ADDR, documentId: DOC, payloadHash: PH }), ATT);
-        assert.deepEqual(seen, { contractAddress: ADDR, documentId: DOC, payloadHash: PH, compiledArtifactRef: 'attestation-vault' });
+        assert.deepEqual(seen, { contractAddress: ADDR, documentId: DOC, payloadHash: PH, contractName: 'attestation-vault' });
         stubNightgate(async () => ({ attested: false }));
         assert.equal(await resolveAnchorAttester({ contractAddress: ADDR, documentId: DOC, payloadHash: PH }), null);
         stubNightgate(async () => { throw new Error('down'); });
@@ -76,8 +76,8 @@ describe('verifyAttestState', () => {
         stubNightgate(async (_e, data) => { seen.push(data); return { verified: true }; });
         await verifyAttestState({ contractAddress: ADDR, payloadHash: PH, attesterId: ATT, documentId: DOC });
         await verifyAttestState({ contractAddress: ADDR, payloadHash: PH, documentId: DOC });
-        assert.deepEqual(seen[0], { contractAddress: ADDR, attesterId: ATT, payloadHash: PH, compiledArtifactRef: 'attestation-vault' });
-        assert.deepEqual(seen[1], { contractAddress: ADDR, documentId: DOC, payloadHash: PH, compiledArtifactRef: 'attestation-vault' });
+        assert.deepEqual(seen[0], { contractAddress: ADDR, attesterId: ATT, payloadHash: PH, contractName: 'attestation-vault' });
+        assert.deepEqual(seen[1], { contractAddress: ADDR, documentId: DOC, payloadHash: PH, contractName: 'attestation-vault' });
     });
 
     it('is unknown (no call) when neither attester nor document id names the record', async () => {
@@ -117,7 +117,7 @@ describe('verifyGrantState', () => {
         let seen: any = null;
         stubNightgate(async (event, data) => { seen = { event, data }; return { verified: true, granted: true, level: 1 }; });
         assert.equal(await verifyGrantState({ ...GRANT, op: 'grant' }), 'confirmed');
-        assert.deepEqual(seen, { event: 'verifyDisclosureState', data: { ...GRANT, compiledArtifactRef: 'attestation-vault' } });
+        assert.deepEqual(seen, { event: 'verifyDisclosure', data: { ...GRANT, contractName: 'attestation-vault' } });
     });
 
     it('keeps a grant pending while the vault holds none yet', async () => {
@@ -126,14 +126,14 @@ describe('verifyGrantState', () => {
     });
 
     it('confirms a revoke once the grant is gone from a record that is still there', async () => {
-        stubNightgate(async (event) => (event === 'verifyDisclosureState'
+        stubNightgate(async (event) => (event === 'verifyDisclosure'
             ? { verified: false, granted: false, level: null }
             : { verified: true, attested: true }));
         assert.equal(await verifyGrantState({ ...GRANT, op: 'revoke' }), 'confirmed');
     });
 
     it('keeps a revoke pending when the read finds no record at all', async () => {
-        stubNightgate(async (event) => (event === 'verifyDisclosureState'
+        stubNightgate(async (event) => (event === 'verifyDisclosure'
             ? { verified: false, granted: false, level: null }
             : { verified: false, attested: false }));
         assert.equal(await verifyGrantState({ ...GRANT, op: 'revoke' }), 'unknown');
@@ -154,7 +154,7 @@ describe('verifyGrantState', () => {
 
 const FIELDKEY = 'ab'.repeat(32);
 
-describe('verifyPredicateState', () => {
+describe('verifyPredicate', () => {
     it('confirms when the vault recorded a true result for the claim', async () => {
         stubNightgate(async () => ({ verified: true, proven: true }));
         assert.equal(
@@ -170,7 +170,7 @@ describe('verifyPredicateState', () => {
         assert.equal(seen.fieldKey, FIELDKEY);
         assert.equal(seen.attesterId, ATT);
         assert.equal(seen.predicate, 'greaterOrEqual');
-        assert.equal(seen.threshold, 60000); // already-scaled, not re-scaled
+        assert.equal(seen.threshold, '60000'); // already-scaled, not re-scaled
     });
 
     it('stays unknown (not failed) when the result is absent', async () => {

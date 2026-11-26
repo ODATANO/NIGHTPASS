@@ -42,7 +42,7 @@ try {
     });
     console.log(`built ${built.serializedBytes} bytes, vault address ${built.contractAddress}`);
     const job = await ng.sponsorUnbound({ unboundTxB64: built.unboundTxB64, idempotencyKey: randomUUID() });
-    const txId = String(job?.txHash ?? '');
+    const txId = String(job?.txId ?? '');
     if (!txId) throw new Error(`sponsor job ${job?.jobId ?? '?'} returned no transaction`);
     const landed = await waitLanded(txId, { api: ng, timeoutMs: 240_000, pollMs: 5_000 });
     if (!landed) throw new Error(`transaction ${txId} was sponsored, but the API has not indexed it after 240 s`);

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
     artifactCacheDir, cacheDirForManifest,
     isRebuildable, shouldRebuild, cartMayHaveLanded, SubmittedTxError,
-    remoteLaneConfigFromEnv, resolveTxHash, chainLaneConfigured, apiUrlFromEnv,
+    remoteLaneConfigFromEnv, chainLaneConfigured, apiUrlFromEnv,
     registerRemoteSigner, releaseRemoteSigner, hasRemoteSigner, remoteLaneFor, remoteVaultFor,
     REMOTE_LANE_CIRCUITS
 } from '../../srv/lib/lane-remote';
@@ -66,6 +66,8 @@ describe('isRebuildable', () => {
         [new Error('predicate does not hold'), false],
         [Object.assign(new Error('forbidden'), { status: 403, code: 'SPONSOR_POLICY_EMPTY' }), false],
         [new Error('1010/188 sequencing'), false],
+        [{ job: { errorCode: '1010/170', errorMessage: 'Transient dust race (Substrate 1010, ledger error 170)' } }, true],
+        [{ job: { errorCode: 'POOL_INVALID', errorMessage: 'Pool status Invalid' } }, true],
         ['could not deserialize finalized tx', false]
     ];
     for (const [err, want] of cases) {
@@ -96,7 +98,8 @@ describe('cartMayHaveLanded', () => {
     it('is true for a transaction the sponsor took, and for a partial result of the job', () => {
         const submitted = new Error('proof cart: not indexed', { cause: new SubmittedTxError('not indexed') });
         assert.equal(cartMayHaveLanded(submitted), true);
-        assert.equal(cartMayHaveLanded(new Error('proof cart: OnChainStatus PartialSuccess')), true);
+        assert.equal(cartMayHaveLanded(new Error('proof cart: failed', { cause: { job: { errorCode: 'TX_FAILED' } } })), true);
+        assert.equal(cartMayHaveLanded(new Error('proof cart: failed', { cause: { job: { errorCode: 'SUBMIT_AMBIGUOUS' } } })), true);
         assert.equal(cartMayHaveLanded(new Error('proof cart: failed', { cause: { job: { errorCode: 'PARTIAL_SUCCESS' } } })), true);
     });
 
@@ -142,35 +145,6 @@ describe('remote signer registry', () => {
             'attest', 'bindDocument', 'anchorContentRoot', 'proveFieldPredicate', 'proveFieldMembership',
             'proveFieldEquality', 'grantDisclosure', 'revokeDisclosure', 'registerDocument', 'proveDocumentComparison'
         ]);
-    });
-});
-
-describe('resolveTxHash', () => {
-    const HASH = 'a'.repeat(64);
-    const ID = '00' + 'b'.repeat(64);
-    const lookupOk = {
-        async transactionByIdentifier(identifier: string) {
-            assert.equal(identifier, ID);
-            return { hash: '0x' + HASH.toUpperCase() };
-        },
-    };
-
-    it('passes a 64-hex hash through untouched', async () => {
-        let called = 0;
-        const lookup = { async transactionByIdentifier() { called++; return null; } };
-        assert.equal(await resolveTxHash('0x' + HASH.toUpperCase(), lookup), HASH);
-        assert.equal(called, 0);
-    });
-
-    it('maps a 66-char identifier to the block hash through the hosted API', async () => {
-        assert.equal(await resolveTxHash(ID, lookupOk), HASH);
-    });
-
-    it('retries while the server has not indexed the block and finally keeps the identifier', async () => {
-        let calls = 0;
-        const lookup = { async transactionByIdentifier() { calls++; return null; } };
-        assert.equal(await resolveTxHash(ID, lookup, { attempts: 3, delayMs: 1 }), ID);
-        assert.equal(calls, 3);
     });
 });
 

@@ -12,7 +12,7 @@
     "@cap-js/postgres": "^3",
     "@odatano/brand": "^1.0.0",
     "@odatano/dpp-sdk": "^0.4.0",
-    "@odatano/nightgate-tx": "^0.24.1",
+    "@odatano/nightgate-tx": "^0.26.0",
     "@sap/cds": "^10",
     "animejs": "^4.5.0",
     "bip39": "^3.1.0",

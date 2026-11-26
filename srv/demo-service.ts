@@ -413,7 +413,7 @@ export default class DemoService extends cds.ApplicationService {
 
     /**
      * The only read the agent token may make is the verify surface, so the
-     * probe is a verifyAttestationState on the demo vault (a zero hash, so
+     * probe is a verifyAttestation on the demo vault (a zero hash, so
      * the answer is a cheap `verified:false`). Cold the first read builds
      * the hosted provider bundle (~1 min); warm it is sub-second. Runs in
      * the background every DEMO_SPONSOR_WATCHDOG_MS (default 60 s here).
@@ -425,9 +425,9 @@ export default class DemoService extends cds.ApplicationService {
             const contractAddress = this.contractAddress();
             try {
                 const ng = await hostedVerifyClient(remoteLaneConfigFromEnv());
-                await ng.callFunction('verifyAttestationState', {
+                await ng.callFunction('verifyAttestation', {
                     contractAddress: contractAddress ?? undefined,
-                    attesterId: '0'.repeat(64), payloadHash: '0'.repeat(64), compiledArtifactRef: 'attestation-vault'
+                    attesterId: '0'.repeat(64), payloadHash: '0'.repeat(64), contractName: 'attestation-vault'
                 });
                 this.hostedProbe = { state: 'ready', error: '', at: Date.now() };
             } catch (e) {

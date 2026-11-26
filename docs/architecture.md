@@ -220,7 +220,7 @@ only; it is never the boundary.
 revocable registry. A partner's login resolves to its grantee id
 (`passport.Partners`). The producer's grant log (`DisclosureGrantLog`) records
 every grant and revoke; an on-chain entry counts once the vault's state confirmed
-it (`verifyDisclosureState` on the API's verify service). `effectiveGrantsFor` in
+it (`verifyDisclosure` on the API's verify service). `effectiveGrantsFor` in
 the read gate takes the latest settled entry per passport and grantee: an active
 grant elevates a requester's tier above their login role, scoped per passport (by
 `payloadHash`), and degrades to the login role on any lookup failure.

@@ -1,7 +1,7 @@
 /** The state reads of the NIGHTGATE API's public verify service. They need no token. */
 import { apiUrlFromEnv, hostedVerifyClient } from './lane-remote';
 
-export type VerifyRead = 'verifyAttestationState' | 'verifyPredicateState' | 'verifyDisclosureState';
+export type VerifyRead = 'verifyAttestation' | 'verifyPredicate' | 'verifyDisclosure';
 
 /** Runs one state read. Throws on transport errors; a negative answer is a normal `{ verified: false }`. */
 export async function readState(read: VerifyRead, params: Record<string, unknown>): Promise<any> {

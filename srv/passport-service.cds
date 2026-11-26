@@ -117,7 +117,7 @@ service PassportService {
 
     /**
      * LIVE on-chain verification for the public viewer: ask the Midnight indexer
-     * (crawler-free, NIGHTGATE `verifyAttestationState`) whether this passport's
+     * (crawler-free, NIGHTGATE `verifyAttestation`) whether this passport's
      * payload hash is anchored in the attestation vault right now. Anonymous by
      * design so a QR visitor can verify a freshly created passport without an
      * account. Unlike `resolveByHash.locallyAnchored` this is NOT a DB-state

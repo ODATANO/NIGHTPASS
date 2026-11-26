@@ -1234,7 +1234,7 @@ export default class ProducerService extends cds.ApplicationService {
                 cds.log('producer').error(`detached anchor runner crashed for ${passportId}:`, e));
         });
         // Return the anchored content root so the caller can pass it back to
-        // verifyAttestationState (contentRootOk is only meaningful with it).
+        // verifyAttestation (contentRootOk is only meaningful with it).
         return { passportId, payloadHash: includePayloadHash ? payloadHash : undefined, contentRoot: contentRoot ?? '', mode: 'anchoring', txHash: '' };
     }
 

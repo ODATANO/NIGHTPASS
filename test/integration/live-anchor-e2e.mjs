@@ -109,7 +109,7 @@ async function anchor() {
 
     step('On-chain confirm through the public verify service of the NIGHTGATE API');
     // The anchored content root goes along, so the Merkle root is checked too.
-    const v = await get(`${API}/odata/v4/midnight-verify/verifyAttestationState(contractAddress='${row.contractAddress}',attesterId='${row.attesterId}',payloadHash='${row.payloadHash}',contentRoot='${contentRoot}',compiledArtifactRef='attestation-vault')`, {});
+    const v = await get(`${API}/odata/v4/midnight-verify/verifyAttestation(contractAddress='${row.contractAddress}',attesterId='${row.attesterId}',payloadHash='${row.payloadHash}',contentRoot='${contentRoot}',contractName='attestation-vault')`, {});
     console.log(`verifyAttestationState -> ${pretty(v)}`);
     if (v?.verified !== true) fail('on-chain state did NOT confirm the attested payload hash');
     if (v?.contentRootOk !== true) fail(`anchored content root did NOT match (contentRootOk=${v?.contentRootOk}); anchored root ${contentRoot}`);

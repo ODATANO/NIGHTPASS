@@ -101,40 +101,7 @@ export function remoteVaultFor(handle: string | null | undefined): string | unde
     return handle ? signers.get(handle)?.contractAddress : undefined;
 }
 
-// --- transaction hash resolution ---------------------------------------------
-
 const HASH64 = /^[0-9a-f]{64}$/i;
-
-/** The one read `resolveTxHash` needs; the connected client satisfies it. */
-export interface TxLookup {
-    transactionByIdentifier(identifier: string): Promise<{ hash: string } | null>;
-}
-
-/**
- * A sponsored job reports the wallet SDK's transaction IDENTIFIER (66 hex,
- * `00`-prefixed), not the block-level hash the explorer and the rest of this
- * app use. The hosted NIGHTGATE maps one to the other once it has indexed
- * the block, which can take a few seconds after chain finality, hence the
- * bounded retry. Falls back to the identifier itself, so a lookup outage
- * never loses the reference.
- */
-export async function resolveTxHash(
-    identifier: string,
-    lookup: TxLookup,
-    o: { attempts?: number; delayMs?: number } = {}
-): Promise<string> {
-    const id = String(identifier ?? '').replace(/^0x/, '');
-    if (HASH64.test(id)) return id.toLowerCase();
-    const attempts = o.attempts ?? 6;
-    for (let i = 0; i < attempts; i++) {
-        if (i > 0) await new Promise((r) => setTimeout(r, o.delayMs ?? 5000));
-        try {
-            const hash = (await lookup.transactionByIdentifier(id))?.hash;
-            if (typeof hash === 'string' && HASH64.test(hash.replace(/^0x/, ''))) return hash.replace(/^0x/, '').toLowerCase();
-        } catch { /* retry */ }
-    }
-    return id;
-}
 
 // --- prover-key cache ----------------------------------------------------------
 // The txbuilder reuses any cached file as is, and the prover keys of one vault
@@ -208,7 +175,7 @@ export function isRebuildable(err: unknown): boolean {
     // its message (`ensureZkAssets: GET ... -> HTTP 502`).
     if (/->\s*HTTP (429|502|503)(?!\d)/.test(msg)) return true;
     if (/JOB_ADMISSION_BUSY|WALLET_SYNCING|WORKER_ROTATING|SPONSOR_POLICY_UNAVAILABLE/.test(code + ' ' + msg)) return true;
-    return /\b1010\/(104|170|196)\b|\b1014\b|dust-race|DustDoubleSpend|InvalidDustSpendProof/i.test(msg);
+    return /\b1010\/(104|170|196)\b|\b1014\b|POOL_INVALID|dust-race|DustDoubleSpend|InvalidDustSpendProof/i.test(`${code} ${msg}`);
 }
 
 /** A failure after the sponsor took the transaction. It may still land, so it is never rebuilt. */
@@ -224,7 +191,7 @@ export function cartMayHaveLanded(err: unknown): boolean {
     const e = err as { message?: string; cause?: { job?: { errorCode?: string } }; job?: { errorCode?: string } };
     const job = e?.cause?.job ?? e?.job;
     return e?.cause instanceof SubmittedTxError
-        || /OnChainStatus|PARTIAL/i.test(`${String(e?.message ?? err)} ${String(job?.errorCode ?? '')}`);
+        || /TX_FAILED|SUBMIT_AMBIGUOUS|BROADCAST_UNCONFIRMED|CHAIN_EXECUTION_FAILED|PARTIAL/i.test(`${String(e?.message ?? err)} ${String(job?.errorCode ?? '')}`);
 }
 
 // --- the lane ---------------------------------------------------------------
@@ -286,8 +253,7 @@ export class RemoteLane implements ChainLane {
                 // wallet sync. A value-moving call would fail at balancing.
                 walletSync: false,
                 onProgress: (e) => {
-                    const asset = e as Record<string, unknown>;
-                    if (asset.phase === 'fetch') this.log.info(`[${this.label}] zk asset ${String(asset.file ?? asset.circuit ?? '')}`);
+                    if (e.phase === 'zk-asset') this.log.info(`[${this.label}] zk asset ${e.file}`);
                 }
             });
             this.log.info(`[${this.label}] txbuilder ready in ${Date.now() - t0}ms (proving ${b.provingMode}, attester ${b.attesterId.slice(0, 12)}...)`);
@@ -326,7 +292,7 @@ export class RemoteLane implements ChainLane {
                     unboundTxB64: built.unboundTxB64,
                     idempotencyKey: randomUUID()
                 });
-                const txId = String(job?.txHash ?? '');
+                const txId = String(job?.txId ?? '');
                 if (!txId) throw new Error(`${label}: sponsor job ${job?.jobId ?? '?'} succeeded without a transaction hash`);
                 try {
                     // The next transaction reads the contract state from the same
@@ -336,10 +302,10 @@ export class RemoteLane implements ChainLane {
                     const landed = await txbuilder.waitLanded(txId, { api: ng, timeoutMs: 240_000, pollMs: 5_000 });
                     if (!landed) throw new Error(`transaction ${txId.slice(0, 12)}... was sponsored but the server has not indexed it after 240s`);
                     if (landed.applied === false) throw new Error(`transaction ${txId.slice(0, 12)}... landed with status ${landed.status} (failed segments ${landed.failedSegments.join(',') || 'none'})`);
-                    const txHash = await resolveTxHash(txId, ng);
-                    if (txHash === txId.replace(/^0x/, '') && !HASH64.test(txId)) {
-                        this.log.warn(`[${this.label}] ${label}: could not resolve identifier ${txId.slice(0, 12)}... to a block hash; keeping the identifier`);
-                    }
+                    // The ledger hash, the one the explorer shows. The sponsor job and the landed probe both name it.
+                    const ledgerHash = String(job.txHash ?? landed.txHash ?? '').replace(/^0x/, '').toLowerCase();
+                    const txHash = HASH64.test(ledgerHash) ? ledgerHash : txId;
+                    if (txHash === txId) this.log.warn(`[${this.label}] ${label}: the server named no ledger hash for ${txId.slice(0, 12)}...; keeping the identifier`);
                     this.log.info(`[${this.label}] ${label}: landed ${txHash} (job ${String(job.jobId ?? '').slice(0, 8)}, id ${txId.slice(0, 12)}...)`);
                     return { txHash, jobId: String(job.jobId ?? '') };
                 } catch (e) {
@@ -453,8 +419,8 @@ export class RemoteLane implements ChainLane {
         const res = await ng.verifyPredicate({
             contractAddress: input.contractAddress, attesterId, payloadHash: input.payloadHash, fieldKey: input.fieldKey,
             predicate: input.predicate,
-            ...(membership ? { setRoot: input.setRoot } : { threshold: Number(input.threshold ?? 0) }),
-            compiledArtifactRef: 'attestation-vault'
+            ...(membership ? { setRoot: input.setRoot } : { threshold: String(input.threshold ?? 0) }),
+            contractName: 'attestation-vault'
         });
         return res?.verified === true;
     }
@@ -466,7 +432,7 @@ export class RemoteLane implements ChainLane {
         const res = await ng.verifyAttestation({
             contractAddress: p.contractAddress, attesterId, payloadHash: p.payloadHash,
             ...(p.contentRoot ? { contentRoot: p.contentRoot, schemaId: p.schemaId } : {}),
-            compiledArtifactRef: 'attestation-vault'
+            contractName: 'attestation-vault'
         });
         return res?.verified === true && (!p.contentRoot || res?.contentRootOk === true);
     }

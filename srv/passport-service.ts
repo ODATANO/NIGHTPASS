@@ -315,9 +315,9 @@ export default class PassportService extends cds.ApplicationService {
         if (selector) {
             checkedNetwork = crossNetwork ? anchorNetwork : serverNetwork;
             try {
-                const res: any = await readState('verifyAttestationState', {
+                const res: any = await readState('verifyAttestation', {
                     ...selector,
-                    compiledArtifactRef: 'attestation-vault',
+                    contractName: 'attestation-vault',
                     ...(crossNetwork ? { network: anchorNetwork } : {})
                 });
                 verified = res?.verified === true;
@@ -400,9 +400,9 @@ export default class PassportService extends cds.ApplicationService {
         if (selector) {
             checkedNetwork = crossNetwork ? anchorNetwork : serverNetwork;
             try {
-                const res: any = await readState('verifyAttestationState', {
+                const res: any = await readState('verifyAttestation', {
                     ...selector,
-                    compiledArtifactRef: 'attestation-vault',
+                    contractName: 'attestation-vault',
                     ...(crossNetwork ? { network: anchorNetwork } : {})
                 });
                 verified = res?.verified === true;
@@ -474,7 +474,7 @@ export default class PassportService extends cds.ApplicationService {
     /**
      * Anonymous LIVE check of one proven ZK claim: does the vault's on-chain
      * state record a true result for the claim key (payloadHash, field,
-     * predicate, threshold)? Crawler-free via NIGHTGATE verifyPredicateState;
+     * predicate, threshold)? Crawler-free via NIGHTGATE verifyPredicate;
      * `threshold` arrives in RAW units and is scaled x1000 to the same integer
      * the circuit hashed into the claim key. Mirrors verifyOnChain: the
      * `network` parameter for cross-network rows, failures degrade to
@@ -611,7 +611,7 @@ export default class PassportService extends cds.ApplicationService {
         if (contractAddress && attesterIdA && attesterIdB) {
             checkedNetwork = crossNetwork ? anchorNetwork : serverNetwork;
             try {
-                const res: any = await readState('verifyPredicateState', {
+                const res: any = await readState('verifyPredicate', {
                     contractAddress,
                     attesterId: attesterIdA,
                     payloadHash: hashA,
@@ -619,7 +619,7 @@ export default class PassportService extends cds.ApplicationService {
                     ...(attesterIdB !== attesterIdA ? { attesterIdB } : {}),
                     predicate: o.kind,
                     ...(o.kind === 'documentDiff' ? { k: o.bound } : { allowedMask: o.bound }),
-                    compiledArtifactRef: 'attestation-vault',
+                    contractName: 'attestation-vault',
                     ...(crossNetwork ? { network: anchorNetwork } : {})
                 });
                 verified = res?.verified === true;
@@ -639,7 +639,7 @@ export default class PassportService extends cds.ApplicationService {
      * proof-log row first; pre-feature rows probe the current hash and the
      * superseded versions, newest first, capped at 5, so old claims still
      * verify after a re-anchor), then ask NIGHTGATE's crawler-free
-     * verifyPredicateState per candidate with the claim-kind-specific args.
+     * verifyPredicate per candidate with the claim-kind-specific args.
      * One implementation for every claim kind; failures degrade to
      * verified:false, never 5xx. Returns null after rejecting the request.
      */
@@ -707,13 +707,13 @@ export default class PassportService extends cds.ApplicationService {
             checkedNetwork = crossNetwork ? anchorNetwork : serverNetwork;
             try {
                 for (const cand of probes) {
-                    const res: any = await readState('verifyPredicateState', {
+                    const res: any = await readState('verifyPredicate', {
                         contractAddress: cand.contractAddress,
                         attesterId: cand.attesterId,
                         payloadHash: cand.payloadHash,
                         fieldKey: fieldKeyHex(String(o.sourceField)),
                         ...o.claimArgs,
-                        compiledArtifactRef: 'attestation-vault',
+                        contractName: 'attestation-vault',
                         ...(crossNetwork ? { network: anchorNetwork } : {})
                     });
                     if (res?.verified === true) { verified = true; break; }

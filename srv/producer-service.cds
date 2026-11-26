@@ -87,7 +87,7 @@ service ProducerService {
     )                                                                    returns {
         passportId  : String;
         payloadHash : String;
-        contentRoot : String; // 64-hex Merkle root anchored on-chain (empty when nothing to anchor); pass to verifyAttestationState
+        contentRoot : String; // 64-hex Merkle root anchored on-chain (empty when nothing to anchor); pass to verifyAttestation
         mode        : String;
         txHash      : String;
     };
